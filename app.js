@@ -2,7 +2,7 @@
 /* =====================================================================
    FinPulse — личные и семейные финансы по системе фондов (конвертов)
    ===================================================================== */
-const APP_VERSION = '3.0', APP_BUILD = '2026-11-28 12:00';
+const APP_VERSION = '3.0.1', APP_BUILD = '2026-11-28 18:00';
 const KEY = 'konverty-v1', KEY_REAL = 'konverty-real-backup';
 const LANGS = { ru: 'Русский', en: 'English', es: 'Español', uk: 'Українська', tr: 'Türkçe', ar: 'العربية', zh: '中文' };
 const LOCALES = { ru: 'ru-RU', en: 'en-US', es: 'es-ES', ar: 'ar-u-nu-latn', uk: 'uk-UA', zh: 'zh-CN', tr: 'tr-TR' };
@@ -1023,7 +1023,7 @@ function lastOccurrence(r, now = new Date()) {
 }
 function notifySys(title, body, tag, v) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  navigator.serviceWorker?.getRegistration().then(reg => reg ? reg.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag, data: { view: v } }) : new Notification(title, { body })).catch(() => {});
+  navigator.serviceWorker?.getRegistration().then(reg => reg ? reg.showNotification(title, { body, icon: 'icons/fp-192.png', badge: 'icons/fp-192.png', tag, data: { view: v } }) : new Notification(title, { body })).catch(() => {});
 }
 function fireReminder(r, test) {
   const [emo, v] = R_TYPES[r.type], title = emo + ' ' + (r.type === 'custom' ? 'FinPulse' : t('rem.t.' + r.type)), body = reminderMsg(r.type, r);
@@ -1255,7 +1255,7 @@ function drawWizard() {
   const steps = w.edit ? [1, 2] : [0, 1, 2, 3, 4];
   const dots = `<div class="wdots">${steps.map(s => `<i class="${s === w.step ? 'on' : s < w.step ? 'done' : ''}"></i>`).join('')}</div>`;
   let h = '';
-  if (w.step === 0) h = `<div class="wlogo"><img src="icons/icon-192.png" alt=""></div><h2 class="wt">FinPulse</h2><p class="wsub">${t('wz.lang')}</p>
+  if (w.step === 0) h = `<div class="wlogo"><img src="icons/fp-192.png" alt=""></div><h2 class="wt">FinPulse</h2><p class="wsub">${t('wz.lang')}</p>
     <div class="wlist">${Object.entries(LANGS).map(([k, n]) => `<button class="witem ${k === LANG ? 'on' : ''}" onclick="LANG='${k}';setLocale();WZ.lang='${k}';WZ.currency=LANG_CUR['${k}'];WZ.people=defPeople(WZ.mode);drawWizard()">${n}</button>`).join('')}</div>
     <button class="btn pri" onclick="WZ.step=1;drawWizard()">${t('next')}</button>`;
   if (w.step === 1) h = `<h2 class="wt">${t('wz.modeQ')}</h2><p class="wsub">${t('wz.modeSub')}</p>

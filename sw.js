@@ -1,8 +1,8 @@
-const CACHE = 'finpulse-3.0';
-const V = '?v=3.0';
+const CACHE = 'finpulse-3.0.1';
+const V = '?v=3.0.1';
 const FILES = ['config.js', 'i18n.js', 'i18n-uk.js', 'i18n-es.js', 'i18n-tr.js', 'i18n-ar.js', 'i18n-zh.js',
   'content-ru.js', 'content-en.js', 'content-uk.js', 'content-es.js', 'content-tr.js', 'content-ar.js', 'content-zh.js', 'app.js', 'style.css'];
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', ...FILES.map(f => './' + f + V)];
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/fp-180.png', './icons/fp-192.png', './icons/fp-512.png', ...FILES.map(f => './' + f + V)];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))));
@@ -38,12 +38,12 @@ async function background() {
   const days = (now - (m.lastOpen || now)) / 864e5;
   for (const d of (m.inact || []).sort((a, b) => b - a)) {
     const key = 'inact' + d + ':' + m.lastOpen;
-    if (days >= d && !m.sent[key]) { await self.registration.showNotification(m.inactTitle || 'FinPulse', { body: m.inactText?.[d] || '', icon: 'icons/icon-192.png', tag: 'inact' }); m.sent[key] = now; break; }
+    if (days >= d && !m.sent[key]) { await self.registration.showNotification(m.inactTitle || 'FinPulse', { body: m.inactText?.[d] || '', icon: 'icons/fp-192.png', tag: 'inact' }); m.sent[key] = now; break; }
   }
   if (m.feed && m.feed.q?.length) {
     const [hh, mm] = (m.feed.time || '09:00').split(':').map(Number), t = new Date(); const due = new Date(); due.setHours(hh, mm, 0, 0);
     const dayKey = 'feed' + t.toDateString();
-    if (t >= due && !m.sent[dayKey]) { const i = Math.floor(now / 864e5) % m.feed.q.length, it = m.feed.q[i]; await self.registration.showNotification(it.title, { body: it.body, icon: 'icons/icon-192.png', tag: 'feed', data: { view: 'home' } }); m.sent[dayKey] = now; }
+    if (t >= due && !m.sent[dayKey]) { const i = Math.floor(now / 864e5) % m.feed.q.length, it = m.feed.q[i]; await self.registration.showNotification(it.title, { body: it.body, icon: 'icons/fp-192.png', tag: 'feed', data: { view: 'home' } }); m.sent[dayKey] = now; }
   }
   await c.put('./__meta', new Response(JSON.stringify(m)));
 }
