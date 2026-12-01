@@ -3,6 +3,7 @@
 { const h = location.hash.slice(1); if (VIEWS[h]) view = h; }
 S.lastOpen = Date.now(); save();
 render();
+demoUpgrade();
 if (!S.setupDone) openWizard(false);
 else gameTick();
 setInterval(() => checkReminders(), 60000);

@@ -2,7 +2,7 @@
 /* =====================================================================
    FinPulse — личные и семейные финансы по системе фондов (конвертов)
    ===================================================================== */
-const APP_VERSION = '4.1', APP_BUILD = '2026-12-01 15:00';
+const APP_VERSION = '4.2', APP_BUILD = '2026-12-01 18:00';
 const KEY = 'konverty-v1', KEY_REAL = 'konverty-real-backup';
 const LANGS = { ru: 'Русский', en: 'English', es: 'Español', uk: 'Українська', tr: 'Türkçe', ar: 'العربية', zh: '中文' };
 const LOCALES = { ru: 'ru-RU', en: 'en-US', es: 'es-ES', ar: 'ar-u-nu-latn', uk: 'uk-UA', zh: 'zh-CN', tr: 'tr-TR' };
@@ -54,7 +54,7 @@ function money(n, cur) {
   const c = cur || S.currency || 'USD';
   if (!cur && _mfCur !== c) { _mfCur = c; _mf = mkMoneyFmt(c); }
   const f = cur ? mkMoneyFmt(cur) : _mf;
-  const v = Math.abs(n) >= 1000 ? Math.round(n) : r2(n); return f ? f.format(v) : NF.format(v) + ' ' + c;
+  const v = (Math.abs(n) >= 1000 ? Math.round(n) : r2(n)) || 0; return f ? f.format(v) : NF.format(v) + ' ' + c;
 }
 /** Целое число суммы; в режиме скрытия — точки */
 function m0(n) { return S.ui.hide ? '•••' : NF0.format(n); }

@@ -1,7 +1,7 @@
-const CACHE = 'finpulse-4.1';
-const V = '?v=4.1';
+const CACHE = 'finpulse-4.2';
+const V = '?v=4.2';
 const FILES = ['config.js', 'i18n.js', 'i18n-uk.js', 'i18n-es.js', 'i18n-tr.js', 'i18n-ar.js', 'i18n-zh.js',
-  'content-ru.js', 'content-en.js', 'content-uk.js', 'content-es.js', 'content-tr.js', 'content-ar.js', 'content-zh.js', 'i18n-v4.js', 'items.js', 'app.js', 'features.js', 'reports.js', 'boot.js', 'style.css'];
+  'content-ru.js', 'content-en.js', 'content-uk.js', 'content-es.js', 'content-tr.js', 'content-ar.js', 'content-zh.js', 'i18n-v4.js', 'items.js', 'app.js', 'features.js', 'reports.js', 'laws.js', 'v42.js', 'boot.js', 'style.css'];
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/fp-180.png', './icons/fp-192.png', './icons/fp-512.png', ...FILES.map(f => './' + f + V)];
 
 self.addEventListener('install', e => {

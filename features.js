@@ -37,7 +37,7 @@ function applyNav() {
 }
 const tabName = k => I18N.ru['tab.' + k] ? t('tab.' + k) : t('v.' + k);
 render = function () {
-  applyNav(); applyVisual(); document.body.classList.toggle('hide', !!S.ui.hide);
+  applyNav(); applyVisual(); document.body.classList.toggle('hide', !!S.ui.hide); document.body.dataset.view = view;
   let tab = view; while (SUB[tab] && !TABS.includes(tab)) tab = SUB[tab];
   $('#tabs').classList.toggle('many', TABS.length > 6);
   const sc = $('#tabs').scrollLeft;
