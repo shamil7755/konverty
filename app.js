@@ -2,7 +2,7 @@
 /* =====================================================================
    FinPulse — личные и семейные финансы по системе фондов (конвертов)
    ===================================================================== */
-const APP_VERSION = '3.0.1', APP_BUILD = '2026-11-28 18:00';
+const APP_VERSION = '4.1', APP_BUILD = '2026-12-01 15:00';
 const KEY = 'konverty-v1', KEY_REAL = 'konverty-real-backup';
 const LANGS = { ru: 'Русский', en: 'English', es: 'Español', uk: 'Українська', tr: 'Türkçe', ar: 'العربية', zh: '中文' };
 const LOCALES = { ru: 'ru-RU', en: 'en-US', es: 'es-ES', ar: 'ar-u-nu-latn', uk: 'uk-UA', zh: 'zh-CN', tr: 'tr-TR' };
@@ -50,11 +50,14 @@ function tp(k, n, p = {}) {
   return s.replace(/\{(\w+)\}/g, (m, x) => x === 'n' ? NF0.format(Math.abs(Math.round(n))) : (p[x] ?? m));
 }
 function money(n, cur) {
+  if (S.ui.hide) return '••••';
   const c = cur || S.currency || 'USD';
   if (!cur && _mfCur !== c) { _mfCur = c; _mf = mkMoneyFmt(c); }
   const f = cur ? mkMoneyFmt(cur) : _mf;
   const v = Math.abs(n) >= 1000 ? Math.round(n) : r2(n); return f ? f.format(v) : NF.format(v) + ' ' + c;
 }
+/** Целое число суммы; в режиме скрытия — точки */
+function m0(n) { return S.ui.hide ? '•••' : NF0.format(n); }
 function mkMoneyFmt(c) { try { return new Intl.NumberFormat(loc(), { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 2, minimumFractionDigits: 0 }); } catch (e) { return null; } }
 const curSym = () => { try { return mkMoneyFmt(S.currency).formatToParts(0).find(p => p.type === 'currency').value; } catch (e) { return S.currency; } };
 const cap1 = s => s ? s[0].toLocaleUpperCase(loc()) + s.slice(1) : s;
@@ -182,9 +185,9 @@ function seed(o = {}) {
   const accounts = [A('cardMain'), A('cardSalary'), A('savings'), A('cash'), A('broker'), A('crypto', 'USDT')];
   return {
     v: 3, lang, setupDone: !!o.setupDone, mode, people, currency, groups: DEF_GROUPS(), funds, cats, tx: [], accounts, debts: [],
-    rates: { [currency]: 1 }, ratesAt: 0, cushion: { months: 6, infl: 1.2, mid: 0.7, danger: 0.3 },
-    reminders: [], inbox: [], resolved: {},
-    ui: { theme: 'auto', bg: 'aurora', hero: 'pulse', statusShow: true, statusCollapsed: false, coach: true },
+    rates: { [currency]: 1 }, ratesAt: 0, cushion: { months: 12, infl: 1.2, mid: 0.7, danger: 0.3 },
+    reminders: [], inbox: [], resolved: {}, pays: [], nav: null, payN: { on: true, gap: true, time: '10:00' }, paySent: {},
+    ui: { hide: false, swipeHide: true, tapHide: false, icon: 0, fabQuick: false, theme: 'auto', bg: 'aurora', hero: 'pulse', statusShow: true, statusCollapsed: false, coach: true },
     feed: { on: true, push: false, time: '09:00', types: { tips: true, hacks: true, philo: true, money: true, rich: true }, last: 0 },
     inact: { on: true, days: [2, 7, 14, 30] },
     game: { xp: 0, ach: {}, streak: 0, best: 0, lastDay: '', read: {}, monthEval: {}, txDay: '', txToday: 0 },
@@ -266,7 +269,7 @@ function planFor(f, from, to) {
   return s;
 }
 /** Сколько должно быть потрачено к дате. Разовый платёж раньше срока — не перерасход */
-function planTDOf(f, from, until, to, fact) { const prop = planFor(f, from, until); return f.lump ? clamp(fact, prop, planFor(f, from, to)) : prop; }
+function planTDOf(f, from, until, to, fact) { const prop = planFor(f, from, until); return f.lump ? Math.min(fact, planFor(f, from, to)) : prop; }
 
 /* ================= Статус бюджета ================= */
 function budgetStatus() {
@@ -343,16 +346,16 @@ function fundCard(f, b, spent) {
   if (kindOf(f) === 'plan' && f.plan > 0) {
     const p = clamp(spent / f.plan * 100, 0, 100), behind = f.showToday && !f.lump && spent > f.plan * pDay * 1.0001;
     bar = `<div class="bar ${f.showToday ? 'has-tick' : ''}"><i class="${spent > f.plan ? 'over' : behind ? 'warnb' : ''}" style="width:${p}%"></i>${f.showToday ? `<b class="tick" style="inset-inline-start:${pDay * 100}%"></b>` : ''}</div>`;
-    sub = t('card.spentOf', { a: NF0.format(spent), b: NF0.format(f.plan) });
+    sub = t('card.spentOf', { a: m0(spent), b: m0(f.plan) });
     if (f.showPct) extra = `<span class="pct ${spent > f.plan ? 'neg' : behind ? 'warn' : ''}">${Math.round(spent / f.plan * 100)}%</span>`;
     if (f.showToday && !f.lump) sub += ' · ' + (behind ? `<span class="warn">${t('card.ahead')}</span>` : t('card.onTrack'));
   }
   if (f.goal > 0) {
     const p = clamp(bal / f.goal * 100, 0, 100);
-    if (!bar) { bar = `<div class="bar goalbar"><i style="width:${p}%"></i></div>`; sub = t('card.goal', { a: NF0.format(f.goal) }); if (f.showPct || true) extra = `<span class="pct">${Math.round(p)}%</span>`; }
-    else sub += `<br>🎯 ${Math.round(p)}% · ${NF0.format(f.goal)}`;
+    if (!bar) { bar = `<div class="bar goalbar"><i style="width:${p}%"></i></div>`; sub = t('card.goal', { a: m0(f.goal) }); if (f.showPct || true) extra = `<span class="pct">${Math.round(p)}%</span>`; }
+    else sub += `<br>🎯 ${Math.round(p)}% · ${m0(f.goal)}`;
   }
-  if (!bar) sub = spent ? t('card.spent', { a: NF0.format(spent) }) : (f.pct ? t('card.pct', { p: f.pct }) : '&nbsp;');
+  if (!bar) sub = spent ? t('card.spent', { a: m0(spent) }) : (f.pct ? t('card.pct', { p: f.pct }) : '&nbsp;');
   return `<button class="fund" data-drag="${f.id}" ${tint(f.color || G(f.group)?.color)} onclick="if(!dragJustEnded){OPS.fund='${f.id}';OPS.type='';OPS.ym=ymOf(today());go('ops')}"><div class="fe">${esc(f.emoji)}${extra}</div><div class="fn">${esc(fname(f))}</div><div class="fb ${bal < 0 ? 'neg' : ''}">${money(bal)}</div>${bar}<div class="fs">${sub}</div></button>`;
 }
 function statusCard() {
@@ -366,8 +369,8 @@ function statusCard() {
   return `<div class="status ${s.level}" onclick="REP.period='month';REP.anchor=today();REP.filter='';REP.mode='chart';go('report')">${head}
     <div class="stxt">${txt}</div>
     <div class="bar has-tick" style="margin-top:8px"><i class="${s.level === 'ok' ? '' : s.level === 'warn' ? 'warnb' : 'over'}" style="width:${clamp(s.fact / s.monthPlan * 100, 0, 100)}%"></i><b class="tick" style="inset-inline-start:${s.day / s.dimm * 100}%"></b></div>
-    <div class="slegend"><span>${t('st.spentOf', { a: NF0.format(s.fact), b: NF0.format(s.monthPlan) })}</span><span>● ${t('st.today')}</span></div>
-    ${s.over.length ? `<div class="stxt" style="margin-top:6px">${t('st.top')}: ${s.over.slice(0, 3).map(x => esc(fname(x.f)) + ' +' + NF0.format(x.d)).join(', ')}</div>` : ''}</div>`;
+    <div class="slegend"><span>${t('st.spentOf', { a: m0(s.fact), b: m0(s.monthPlan) })}</span><span>● ${t('st.today')}</span></div>
+    ${s.over.length ? `<div class="stxt" style="margin-top:6px">${t('st.top')}: ${s.over.slice(0, 3).map(x => esc(fname(x.f)) + ' +' + m0(x.d)).join(', ')}</div>` : ''}</div>`;
 }
 function suggestions() {
   const pm = ymShift(ymOf(today()), -1), { b } = balances();
@@ -414,7 +417,7 @@ VIEWS.home = () => {
     <div class="row"><div class="pill"><span>${t('home.income')} · ${mn}</span><b>${money(fl.income)}</b></div><div class="pill"><span>${t('home.expense')} · ${mn}</span><b>${money(fl.expense)}</b></div></div>
     ${Math.abs(pool) > 0.009 ? `<div class="pool"><div><span>${t('home.pool')}</span><br><b>${money(pool)}</b></div>${pool > 0 ? `<button onclick="go('dist')">${t('home.distribute')}</button>` : ''}</div>` : ''}</div>`;
   h += statusCard();
-  h += S.inbox.map(m => `<div class="alert g inbox"><div class="grow" onclick="${m.view ? `go('${m.view}')` : ''}"><b>${esc(m.title)}</b><br>${esc(m.body)}</div><button class="x" onclick="S.inbox=S.inbox.filter(x=>x.id!=='${m.id}');save();render()">✕</button></div>`).join('');
+  h += S.inbox.map(m => ({ ...m, body: S.ui.hide ? m.body.replace(/\d[\d\s.,]*/g, '••• ') : m.body })).map(m => `<div class="alert g inbox"><div class="grow" onclick="${m.view ? `go('${m.view}')` : ''}"><b>${esc(m.title)}</b><br>${esc(m.body)}</div><button class="x" onclick="S.inbox=S.inbox.filter(x=>x.id!=='${m.id}');save();render()">✕</button></div>`).join('');
   if (S.ui.coach) h += `<div class="alert g"><div class="grow"><b>${t('coach.title')}</b> ${t('coach.text')}</div></div>
     <div class="btns" style="margin-top:-2px"><button class="btn sm pri" onclick="startTour()">${t('coach.tour')}</button><button class="btn sm" onclick="go('funds')">${t('coach.funds')}</button><button class="btn sm" onclick="demoOn()">${t('coach.demo')}</button><button class="btn sm" onclick="S.ui.coach=false;save();render();toast(t('coach.hidden'))">${t('coach.hide')}</button></div>`;
   const days = S.lastBackup ? (Date.now() - S.lastBackup) / 864e5 : Infinity;
@@ -489,13 +492,13 @@ function drawTx() {
   h += `<label class="f"><input id="txAmt" class="inp amount" inputmode="decimal" placeholder="0 ${esc(curSym())}" value="${x.amount}" oninput="TX.amount=this.value;txHint()"></label>`;
   if (x.orig) h += `<div class="note center">${t('tx.orig', { a: money(x.orig.amount, x.orig.cur), d: dateLabel(x.date) })}</div>`;
   if (x.type === 'expense' || x.type === 'income') h += `<label class="f"><span>${t('tx.cat')}</span><select class="inp" onchange="txCat(this.value)"><option value="">${t('tx.noCat')}</option>${cats.map(c => `<option value="${c.id}" ${c.id === x.catId ? 'selected' : ''}>${esc(cname(c))}</option>`).join('')}</select></label>`;
-  if (x.type === 'transfer') h += `<div class="row2"><label class="f"><span>${t('tx.from')}</span><select class="inp" onchange="TX.fundId=this.value;txHint()"><option value="">—</option>${fundOptions(x.fundId)}</select></label>
-    <label class="f"><span>${t('tx.to')}</span><select class="inp" onchange="TX.toFundId=this.value;txHint()"><option value="">—</option>${fundOptions(x.toFundId)}</select></label></div>`;
+  if (x.type === 'transfer') h += `<div class="row2"><label class="f"><span>${t('tx.from')}</span><select class="inp" onchange="TX.fundId=this.value;txHint()"><option value="">—</option>${fundOptionsBal(x.fundId)}</select></label>
+    <label class="f"><span>${t('tx.to')}</span><select class="inp" onchange="TX.toFundId=this.value;txHint()"><option value="">—</option>${fundOptionsBal(x.toFundId)}</select></label></div>${trHints()}`;
   else h += `<label class="f"><span>${x.type === 'income' ? t('tx.where') : t('tx.from')}</span><select class="inp" id="txFund" onchange="TX.fundId=this.value;txHint()">${x.type === 'income' ? `<option value="">${t('tx.toPool')}</option>` : `<option value="">${t('tx.pickFund')}</option>`}${fundOptions(x.fundId)}</select></label>`;
   h += `<div class="row2"><label class="f"><span>${t('tx.date')}</span><input type="date" class="inp" value="${x.date}" onchange="TX.date=this.value"></label>
     <label class="f"><span>${t('tx.who')}</span><select class="inp" onchange="TX.who=this.value"><option value="">${t('tx.common')}</option>${S.people.map(p => `<option value="${p.id}" ${p.id === x.who || p.name === x.who ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div>
     <label class="f"><span>${t('tx.note')}</span><input class="inp" value="${esc(x.note)}" placeholder="${t('tx.notePh')}" oninput="TX.note=this.value"></label>
-    <div id="txHint"></div><div class="btns"><button class="btn pri" onclick="txSave()">${x.id ? t('save') : t('add')}</button></div>
+    <div id="txItems"></div><div id="txHint"></div><div class="btns"><button class="btn pri" onclick="txSave()">${x.id ? t('save') : t('add')}</button></div>
     ${x.id ? `<div class="btns"><button class="btn" onclick="txDup()">${t('tx.repeat')}</button><button class="btn red" onclick="txDel()">${t('delete')}</button></div>` : ''}`;
   openSheet(h); txHint();
   if (!x.id) setTimeout(() => $('#txAmt')?.focus(), 300);
@@ -511,7 +514,7 @@ function txHint() {
     const c = catById(x.catId); if (c?.fundId && c.fundId !== x.fundId) m.push(`<div class="alert y">${t('tx.catFund', { c: esc(cname(c)), f: esc(fname(fundById(c.fundId))) })}</div>`);
   }
   if (x.type === 'transfer' && x.fundId && a > 0) m.push(`<div class="note">${t('tx.leftIn', { f: esc(fname(fundById(x.fundId))), a: money((b[x.fundId] || 0) - a) })}</div>`);
-  el.innerHTML = m.join('');
+  el.innerHTML = m.join(''); txItemsSync();
 }
 function txSave() {
   const x = TX, a = r2(num(x.amount));
@@ -521,7 +524,8 @@ function txSave() {
   if (!x.date) return toast(t('tx.errDate'));
   if (!x.id && S.tx.find(y => y.date === x.date && +y.amount === a && y.fundId === x.fundId && y.type === x.type) && !confirm(t('tx.dup'))) return;
   const snap = snapshot();
-  const rec = { ...x, amount: a, note: (x.note || '').trim() };
+  if (!txItemsOk(a)) return toast(t('it.tooMuch'));
+  const rec = { ...x, amount: a, note: (x.note || '').trim() }; delete rec.demo;
   if (x.id) { const old = S.tx.find(y => y.id === x.id); if (old && +old.amount !== a) delete rec.orig; S.tx[S.tx.findIndex(y => y.id === x.id)] = rec; }
   else { rec.id = uid(); rec.ts = Date.now(); S.tx.push(rec); onNewTx(rec); }
   save(); closeSheet(); render(); toast(x.id ? t('saved') : t('added'));
@@ -551,8 +555,8 @@ function planDist(amount) {
   const { b } = balances(); let left = r2(amount); const rows = [];
   for (const g of S.groups.filter(g => g.kind === 'plan')) for (const f of active().filter(f => f.group === g.id && f.plan > 0)) {
     const room = Math.max(0, capOf(f) - (b[f.id] || 0)), give = r2(Math.max(0, Math.min(f.plan, room, left))); left = r2(left - give);
-    let note = t('dist.plan', { a: NF.format(f.plan) });
-    if (room < f.plan) note += room <= 0 ? ' · ' + t('dist.capReached') : ' · ' + t('dist.toCap', { a: NF.format(r2(room)) });
+    let note = t('dist.plan', { a: m0(f.plan) });
+    if (room < f.plan) note += room <= 0 ? ' · ' + t('dist.capReached') : ' · ' + t('dist.toCap', { a: m0(room) });
     else if (give < f.plan && amount > 0) note += ' · ' + t('dist.short');
     rows.push({ id: f.id, give, note });
   }
@@ -612,7 +616,7 @@ function overlayBar(x, scale) {
   const w = v => clamp(v / scale * 100, 0, 100), st = x.fact > x.planTD + 0.5 ? 'over' : 'okb';
   return `<div class="ov">${x.plan ? `<i class="ov-plan" style="width:${w(x.plan)}%"></i>` : ''}${x.forecast > x.fact ? `<i class="ov-fc ${x.plan && x.forecast > x.plan ? 'over' : ''}" style="width:${w(x.forecast)}%"></i>` : ''}<i class="ov-fact ${x.plan ? st : 'nop'}" style="width:${w(x.fact)}%"></i>${x.plan && x.planTD < x.plan - 0.5 ? `<b class="ov-tick" style="inset-inline-start:${w(x.planTD)}%"></b>` : ''}</div>`;
 }
-function devLabel(x) { if (!x.plan) return ''; const d = x.planTD - x.fact; return Math.abs(d) < 1 ? `<span class="dv">${t('rep.onTrack')}</span>` : d > 0 ? `<span class="dv pos">${t('rep.behind')} −${NF0.format(d)}</span>` : `<span class="dv neg">${t('rep.ahead')} +${NF0.format(-d)}</span>`; }
+function devLabel(x) { if (!x.plan) return ''; const d = x.planTD - x.fact; return Math.abs(d) < 1 ? `<span class="dv">${t('rep.onTrack')}</span>` : d > 0 ? `<span class="dv pos">${t('rep.behind')} −${m0(d)}</span>` : `<span class="dv neg">${t('rep.ahead')} +${m0(-d)}</span>`; }
 VIEWS.report = () => {
   const { from, to, label } = repRange(), td0 = today(), F = repFilter();
   const isCur = from <= td0 && td0 <= to, until = to < td0 ? to : td0, started = from <= td0;
@@ -660,22 +664,22 @@ VIEWS.report = () => {
     if (rows.length) {
       const sorted = [...rows].sort((a, b) => (b.fact - b.planTD) - (a.fact - a.planTD)), scale = Math.max(1, ...rows.map(x => Math.max(x.plan, x.fact, x.forecast)));
       h += `<div class="card"><b>${F.kind === 'cat' ? t('rep.fromFunds') : t('rep.fundsTitle')}</b>${F.kind !== 'cat' ? `<div class="note">${t('rep.legendText')}</div>` : ''}
-        ${sorted.map(x => `<div class="ovrow" onclick="REP.filter='fund:${x.f.id}';render()"><div class="ovh"><span>${esc(ffull(x.f))}</span><span><b>${NF0.format(x.fact)}</b>${x.plan ? ' / ' + NF0.format(x.plan) : ''} ${devLabel(x)}</span></div>${overlayBar(x, scale)}</div>`).join('')}
+        ${sorted.map(x => `<div class="ovrow" onclick="REP.filter='fund:${x.f.id}';render()"><div class="ovh"><span>${esc(ffull(x.f))}</span><span><b>${m0(x.fact)}</b>${x.plan ? ' / ' + m0(x.plan) : ''} ${devLabel(x)}</span></div>${overlayBar(x, scale)}</div>`).join('')}
         ${F.kind === 'fund' ? `<button class="linkbtn" onclick="REP.filter='';render()">← ${t('rep.all')}</button>` : ''}</div>`;
     } else h += `<div class="empty"><div class="e">📭</div>${t('rep.noExp')}</div>`;
     const byCat = {}; txs.filter(x => x.type === 'expense').forEach(x => byCat[x.catId || ''] = (byCat[x.catId || ''] || 0) + +x.amount);
     const cs = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
-    if (cs.length > 1 || (cs.length && F.kind !== 'cat')) h += `<div class="card"><b>${t('rep.byCat')}</b>${cs.map(([id, v]) => `<div class="hbar" onclick="${id ? `REP.filter='cat:${id}';render()` : ''}"><div class="n">${esc(cname(catById(id)) || t('tx.noCat'))}</div><div class="b"><i style="width:${v / cs[0][1] * 100}%"></i></div><div class="v">${NF0.format(v)}</div></div>`).join('')}</div>`;
+    if (cs.length > 1 || (cs.length && F.kind !== 'cat')) h += `<div class="card"><b>${t('rep.byCat')}</b>${cs.map(([id, v]) => `<div class="hbar" onclick="${id ? `REP.filter='cat:${id}';render()` : ''}"><div class="n">${esc(cname(catById(id)) || t('tx.noCat'))}</div><div class="b"><i style="width:${v / cs[0][1] * 100}%"></i></div><div class="v">${m0(v)}</div></div>`).join('')}</div>`;
     if (REP.period === 'month' && !F.kind) h += yearChart(ymOf(from));
   } else {
     if (rows.length) h += `<div class="card"><b>${t('rep.planFact')}</b><div class="scroll noswipe"><table class="t"><tr><th>${t('rep.fund')}</th><th>${t('rep.plan')}</th>${isCur ? `<th>${t('rep.today')}</th>` : ''}<th>${t('rep.fact')}</th><th>±</th><th>%</th></tr>
-      ${rows.map(x => { const d = x.planTD - x.fact; return `<tr><td>${esc(ffull(x.f))}</td><td>${x.plan ? NF0.format(x.plan) : '—'}</td>${isCur ? `<td>${x.plan ? NF0.format(x.planTD) : '—'}</td>` : ''}<td><b>${NF0.format(x.fact)}</b></td><td class="${x.plan ? (d >= 0 ? 'pos' : 'neg') : ''}">${x.plan ? (d >= 0 ? '+' : '−') + NF0.format(Math.abs(d)) : ''}</td><td>${x.plan ? Math.round(x.fact / x.plan * 100) + '%' : ''}</td></tr>`; }).join('')}
-      <tr class="tot"><td>${t('rep.total')}</td><td>${NF0.format(P.plan)}</td>${isCur ? `<td>${NF0.format(P.planTD)}</td>` : ''}<td>${NF0.format(P.fact)}</td><td class="${dev >= 0 ? 'pos' : 'neg'}">${(dev >= 0 ? '+' : '−') + NF0.format(Math.abs(dev))}</td><td>${P.plan ? Math.round(P.fact / P.plan * 100) + '%' : ''}</td></tr></table></div></div>`;
+      ${rows.map(x => { const d = x.planTD - x.fact; return `<tr><td>${esc(ffull(x.f))}</td><td>${x.plan ? m0(x.plan) : '—'}</td>${isCur ? `<td>${x.plan ? m0(x.planTD) : '—'}</td>` : ''}<td><b>${m0(x.fact)}</b></td><td class="${x.plan ? (d >= 0 ? 'pos' : 'neg') : ''}">${x.plan ? (d >= 0 ? '+' : '−') + m0(Math.abs(d)) : ''}</td><td>${x.plan ? Math.round(x.fact / x.plan * 100) + '%' : ''}</td></tr>`; }).join('')}
+      <tr class="tot"><td>${t('rep.total')}</td><td>${m0(P.plan)}</td>${isCur ? `<td>${m0(P.planTD)}</td>` : ''}<td>${m0(P.fact)}</td><td class="${dev >= 0 ? 'pos' : 'neg'}">${(dev >= 0 ? '+' : '−') + m0(Math.abs(dev))}</td><td>${P.plan ? Math.round(P.fact / P.plan * 100) + '%' : ''}</td></tr></table></div></div>`;
     if (REP.period === 'month' && !F.kind) {
       const st = balances(x => x.date < from).b, en = balances(x => x.date <= to).b, fl = flow(from, to), fs = S.funds.filter(f => !f.archived || st[f.id] || en[f.id]);
       h += `<div class="card"><b>${t('rep.balances')}</b><div class="scroll noswipe"><table class="t"><tr><th>${t('rep.fund')}</th><th>${t('rep.start')}</th><th>${t('rep.in')}</th><th>${t('rep.out')}</th><th>${t('rep.end')}</th></tr>
-        ${S.groups.map(g => fs.filter(f => f.group === g.id).map(f => `<tr><td>${esc(ffull(f))}</td><td>${NF0.format(st[f.id] || 0)}</td><td class="pos">${fl.inn[f.id] ? NF0.format(fl.inn[f.id]) : ''}</td><td>${fl.out[f.id] ? NF0.format(fl.out[f.id]) : ''}</td><td class="${(en[f.id] || 0) < 0 ? 'neg' : ''}"><b>${NF0.format(en[f.id] || 0)}</b></td></tr>`).join('')).join('')}
-        <tr class="tot"><td>${t('rep.total')}</td><td>${NF0.format(sum(fs, f => st[f.id] || 0))}</td><td></td><td></td><td>${NF0.format(sum(fs, f => en[f.id] || 0))}</td></tr></table></div></div>`;
+        ${S.groups.map(g => fs.filter(f => f.group === g.id).map(f => `<tr><td>${esc(ffull(f))}</td><td>${m0(st[f.id] || 0)}</td><td class="pos">${fl.inn[f.id] ? m0(fl.inn[f.id]) : ''}</td><td>${fl.out[f.id] ? m0(fl.out[f.id]) : ''}</td><td class="${(en[f.id] || 0) < 0 ? 'neg' : ''}"><b>${m0(en[f.id] || 0)}</b></td></tr>`).join('')).join('')}
+        <tr class="tot"><td>${t('rep.total')}</td><td>${m0(sum(fs, f => st[f.id] || 0))}</td><td></td><td></td><td>${m0(sum(fs, f => en[f.id] || 0))}</td></tr></table></div></div>`;
     }
     h += `<h2>${t('rep.ops')}</h2>` + (txs.length ? txListHTML(sortTx([...txs])) : `<div class="note">${t('ops.empty')}</div>`);
   }
@@ -716,7 +720,7 @@ VIEWS.funds = () => {
     const fs = S.funds.filter(f => f.group === g.id), act = fs.filter(f => !f.archived);
     h += `<h2 ${g.color ? `style="color:${g.color}"` : ''}><span>${esc(g.emoji)} ${esc(gname(g))}</span><span class="gtools">${g.kind === 'goal' ? NF.format(sum(act, f => +f.pct || 0)) + '%' : money(sum(act, f => +f.plan || 0))}
       <button onclick="openGroup('${g.id}')">✎</button></span></h2>
-      <div class="list" data-drop="${g.id}">${fs.map(f => `<div class="item" data-drag="${f.id}" ${f.archived ? 'style="opacity:.45"' : ''} onclick="if(!dragJustEnded)openFund('${f.id}')"><div class="ic" ${tint(f.color)}>${esc(f.emoji)}</div><div class="mid"><div class="t">${esc(fname(f))}${f.archived ? ' · ' + t('funds.arch') : ''}</div><div class="s">${g.kind === 'goal' ? (f.pct || 0) + '%' : t('dist.plan', { a: NF.format(f.plan) })}${f.goal > 0 ? ' · 🎯 ' + NF0.format(f.goal) : ''}${f.capMult > 0 ? ' · ≤×' + f.capMult : ''}${f.cushion ? ' · 🛟' : ''}</div></div><div class="amt ${(b[f.id] || 0) < 0 ? 'neg' : ''}">${money(b[f.id] || 0)}</div><span class="grip">⋮⋮</span></div>`).join('') || `<div class="note pad">${t('funds.emptyGroup')}</div>`}</div>`;
+      <div class="list" data-drop="${g.id}">${fs.map(f => `<div class="item" data-drag="${f.id}" ${f.archived ? 'style="opacity:.45"' : ''} onclick="if(!dragJustEnded)openFund('${f.id}')"><div class="ic" ${tint(f.color)}>${esc(f.emoji)}</div><div class="mid"><div class="t">${esc(fname(f))}${f.archived ? ' · ' + t('funds.arch') : ''}</div><div class="s">${g.kind === 'goal' ? (f.pct || 0) + '%' : t('dist.plan', { a: m0(f.plan) })}${f.goal > 0 ? ' · 🎯 ' + m0(f.goal) : ''}${f.capMult > 0 ? ' · ≤×' + f.capMult : ''}${f.cushion ? ' · 🛟' : ''}</div></div><div class="amt ${(b[f.id] || 0) < 0 ? 'neg' : ''}">${money(b[f.id] || 0)}</div><span class="grip">⋮⋮</span></div>`).join('') || `<div class="note pad">${t('funds.emptyGroup')}</div>`}</div>`;
   });
   return h + `<div class="card">${t('funds.allPlans')}: <b>${money(sum(planFunds(), f => +f.plan || 0))}</b></div>
     <div class="btns"><button class="btn pri" onclick="openFund()">+ ${t('funds.newFund')}</button><button class="btn" onclick="openGroup()">+ ${t('funds.newGroup')}</button></div>`;
@@ -750,12 +754,12 @@ let FE = null;
 function openFund(id) {
   const f = id ? fundById(id) : null;
   FE = f ? { ...f, notify: { ...defNotify(), ...f.notify }, name: fname(f) } : { id: null, key: '', name: '', pid: '', group: S.groups[0]?.id, plan: 0, start: 0, pct: 0, capMult: 0, goal: 0, emoji: '💰', color: '', archived: false, cushion: false, lump: false, showPct: false, showToday: false, notify: defNotify(), hit: {} };
-  FE._goalOn = FE.goal > 0;
+  FE._goalOn = FE.goal > 0; FE.items = (FE.items || []).map(x => ({ ...x }));
   const e = FE;
   openSheet(`<h3>${f ? t('fe.edit') : t('funds.newFund')}</h3>
     <div class="row2 emo"><label class="f"><span>${t('f.icon')}</span><input class="inp emoji" value="${esc(e.emoji)}" oninput="FE.emoji=this.value"></label><label class="f"><span>${t('f.name')}</span><input class="inp" value="${esc(e.name)}" oninput="FE.name=this.value"></label></div>
     <label class="f"><span>${t('fe.group')}</span><select class="inp" onchange="FE.group=this.value;fundDyn()">${S.groups.map(g => `<option value="${g.id}" ${g.id === e.group ? 'selected' : ''}>${esc(g.emoji + ' ' + gname(g))}</option>`).join('')}</select></label>
-    <div id="fundDyn"></div>
+    <div id="fundDyn"></div><div id="fundItems"></div>
     <label class="f"><span>${t('fe.start')}</span><input class="inp" inputmode="decimal" value="${e.start}" oninput="FE.start=num(this.value)"></label>
     <label class="f"><span>${t('vis.color')}</span>${swatches(e.color, 'FE.color')}</label>
     <div class="h3s">${t('fe.notify')}</div>
@@ -769,7 +773,7 @@ function openFund(id) {
     <label class="sw"><input type="checkbox" ${e.archived ? 'checked' : ''} onchange="FE.archived=this.checked"><span></span>${t('fe.archived')}</label>
     <div class="btns"><button class="btn pri" onclick="fundSave()">${t('save')}</button></div>
     ${f ? `<div class="btns"><button class="btn red" onclick="fundDel()">${t('delete')}</button></div>` : ''}`);
-  fundDyn();
+  fundDyn(); fundItemsDraw();
 }
 function fundDyn() {
   const e = FE, goalKind = G(e.group)?.kind === 'goal';
@@ -1272,7 +1276,7 @@ function drawWizard() {
   if (w.step === 4) h = `<div class="wlogo big">🎉</div><h2 class="wt">${t('wz.ready')}</h2><p class="wsub">${t('wz.readySub')}</p>
     <button class="wcard on" onclick="closeWizard();startTour()"><span>🧭</span><div><b>${t('wz.tour')}</b><small>${t('wz.tourT')}</small></div></button>
     <button class="wcard" onclick="closeWizard();demoOn()"><span>🎬</span><div><b>${t('wz.demo')}</b><small>${t('wz.demoT')}</small></div></button>
-    <button class="wcard" onclick="closeWizard();go('funds')"><span>✍️</span><div><b>${t('wz.own')}</b><small>${t('wz.ownT')}</small></div></button>`;
+    <button class="wcard" onclick="closeWizard();if(S.demo)demoOff();go('funds')"><span>✍️</span><div><b>${t('wz.own')}</b><small>${t('wz.ownT')}</small></div></button>`;
   el.innerHTML = `<div class="wbox">${dots}${h}</div>`;
 }
 function wzPeopleNext() {
@@ -1358,7 +1362,7 @@ document.addEventListener('gesturestart', e => e.preventDefault());
   let x0, y0, tm, edge;
   document.addEventListener('touchstart', e => {
     x0 = null; if (e.touches.length > 1 || DR || $('#sheet').classList.contains('on') || $('#wizard').classList.contains('on') || $('#coach').classList.contains('on') || $('#modal').classList.contains('on')) return;
-    if (e.target.closest('input,select,textarea,.noswipe,.chips,.scroll,.cols,.sw-row,.bg-row,[data-drag]')) return;
+    if (e.target.closest('input,select,textarea,.noswipe,.chips,.scroll,.cols,.sw-row,.bg-row,.sumz')) return;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; tm = Date.now(); edge = x0 < 28;
   }, { passive: true });
   document.addEventListener('touchend', e => {
@@ -1388,14 +1392,3 @@ async function checkUpdate() {
   } catch (e) { toast(t('err.offline')); }
 }
 
-/* ================= Старт ================= */
-{ const h = location.hash.slice(1); if (VIEWS[h]) view = h; }
-S.lastOpen = Date.now(); save();
-render();
-if (!S.setupDone) openWizard(false);
-else gameTick();
-setInterval(() => checkReminders(), 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { S.lastOpen = Date.now(); save(); checkReminders(); if (view === 'home' && !$('#sheet').classList.contains('on')) render(); } });
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => S.ui.theme === 'auto' && applyVisual());
-if (navigator.storage?.persist) navigator.storage.persist();
-if (S.accounts.some(a => a.currency !== S.currency) && Date.now() - (S.ratesAt || 0) > 864e5 && navigator.onLine) refreshRates(true);

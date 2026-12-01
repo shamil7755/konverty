@@ -12,7 +12,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/fp-180.png">
 <link rel="icon" type="image/png" href="icons/fp-192.png">
-<link rel="stylesheet" href="style.css?v=3.0.1">
+<script>
+/* Выбранная иконка: ?icon=N в адресе или сохранённая. Ставится до добавления на экран «Домой» */
+(function(){var n=new URLSearchParams(location.search).get('icon')||localStorage.getItem('fpIcon')||'0';if(!/^[0-9]$/.test(n))n='0';
+localStorage.setItem('fpIcon',n);if(n==='0')return;
+document.querySelector('link[rel=manifest]').href='manifest-'+n+'.webmanifest';
+document.querySelector('link[rel=apple-touch-icon]').href='icons/a'+n+'-180.png';
+document.querySelector('link[rel=icon]').href='icons/a'+n+'-192.png';})();
+</script>
+<link rel="stylesheet" href="style.css?v=4.1">
 <title>FinPulse</title>
 </head>
 <body>
@@ -25,20 +33,25 @@
 <div id="wizard" class="wizard"></div>
 <div id="coach" class="coach"></div>
 <div id="toast"></div>
-<script src="config.js?v=3.0.1"></script>
-<script src="i18n.js?v=3.0.1"></script>
-<script src="i18n-uk.js?v=3.0.1"></script>
-<script src="i18n-es.js?v=3.0.1"></script>
-<script src="i18n-tr.js?v=3.0.1"></script>
-<script src="i18n-ar.js?v=3.0.1"></script>
-<script src="i18n-zh.js?v=3.0.1"></script>
-<script src="content-ru.js?v=3.0.1"></script>
-<script src="content-en.js?v=3.0.1"></script>
-<script src="content-uk.js?v=3.0.1"></script>
-<script src="content-es.js?v=3.0.1"></script>
-<script src="content-tr.js?v=3.0.1"></script>
-<script src="content-ar.js?v=3.0.1"></script>
-<script src="content-zh.js?v=3.0.1"></script>
-<script src="app.js?v=3.0.1"></script>
+<script src="config.js?v=4.1"></script>
+<script src="i18n.js?v=4.1"></script>
+<script src="i18n-uk.js?v=4.1"></script>
+<script src="i18n-es.js?v=4.1"></script>
+<script src="i18n-tr.js?v=4.1"></script>
+<script src="i18n-ar.js?v=4.1"></script>
+<script src="i18n-zh.js?v=4.1"></script>
+<script src="content-ru.js?v=4.1"></script>
+<script src="content-en.js?v=4.1"></script>
+<script src="content-uk.js?v=4.1"></script>
+<script src="content-es.js?v=4.1"></script>
+<script src="content-tr.js?v=4.1"></script>
+<script src="content-ar.js?v=4.1"></script>
+<script src="content-zh.js?v=4.1"></script>
+<script src="i18n-v4.js?v=4.1"></script>
+<script src="items.js?v=4.1"></script>
+<script src="app.js?v=4.1"></script>
+<script src="features.js?v=4.1"></script>
+<script src="reports.js?v=4.1"></script>
+<script src="boot.js?v=4.1"></script>
 </body>
 </html>
